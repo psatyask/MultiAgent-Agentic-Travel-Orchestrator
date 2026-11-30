@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MultiAgent-AgenticTravelPlanner</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <!-- Background: night sky with stars + faint world grid -->
+    <div class="sky" aria-hidden="true">
+        <div class="stars"></div>
+        <div class="grid-lines"></div>
+        <div class="horizon-glow"></div>
+    </div>
+
+    <!-- Top bar -->
+    <header class="topbar">
+        <div class="brand">
+            <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+                <circle cx="10" cy="34" r="4" />
+                <circle cx="24" cy="14" r="4" />
+                <circle cx="38" cy="30" r="4" />
+                <path d="M10 34 L24 14 L38 30" />
+                <path class="brand-plane" d="M30 20 l8 -3 l-3 8 l-1.5 -3.5 z" />
+            </svg>
+            <div>
+                <div class="brand-name">MultiAgent<span>-</span>AgenticTravelPlanner</div>
+                <div class="brand-sub">LangGraph crew · flights · hotels · itineraries</div>
+            </div>
+        </div>
+
+        <div class="topbar-right">
+            <button class="ghost-btn" onclick="newTrip()" title="Start a new conversation">
+                + New trip
+            </button>
+            <div class="status-pill" id="statusPill">
+                <span class="status-dot"></span>
+                <span id="statusText">All agents ready</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="app-container">
+
+        <!-- Hero -->
+        <section class="hero-section">
+            <div class="badge">
+                <span class="badge-code">MA-ATP</span>
+                Multi-agent travel planning, live from the control tower
+            </div>
+
+            <h1>
+                One request.<br>
+                <span class="accent">A whole crew of agents</span> plans your trip.
+            </h1>
+
+            <p>
+                A supervisor agent sends your request to specialist agents. They search live flights,
+                find hotels, research the destination and write a full day-by-day itinerary.
+            </p>
+        </section>
+
+        <!-- Planner input -->
+        <section class="planner-card">
+
+            <div class="card-header">
+                <div>
+                    <h2>Where are we flying?</h2>
+                    <p>
+                        Example: Plan a trip from Atlanta, USA to Hyderabad, India for Dec 3 to Dec 31.
+                    </p>
+                </div>
+                <div class="kbd-hint">
+                    <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div class="textarea-wrap">
+                    <span class="textarea-tag">PASSENGER REQUEST</span>
+                    <textarea
+                        id="userInput"
+                        placeholder="Plan a 7 days Japan trip from Atlanta, USA including flights, hotels and sightseeing under $3,000..."
+                    ></textarea>
+                </div>
+
+                <button id="sendBtn" onclick="sendMessage()">
+                    <span id="btnText">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 19.5 21 12 2.5 4.5l.01 5.83L15 12l-12.49 1.67z"/></svg>
+                        Generate Plan
+                    </span>
+                    <span id="btnLoader" class="loader hidden"></span>
+                </button>
+            </div>
+
+            <div class="quick-prompts">
+                <span class="quick-label">Quick routes:</span>
+                <button onclick="setPrompt('Plan a complete 7 days Japan trip from Atlanta, USA including flights, hotels and sightseeing under $3,000.')">
+                    🇯🇵 Japan Trip
+                </button>
+                <button onclick="setPrompt('Plan a 5 days Dubai trip from Atlanta, USA with flights, hotels and sightseeing.')">
+                    🇦🇪 Dubai Trip
+                </button>
+                <button onclick="setPrompt('Plan a 7 days Thailand trip from Atlanta, USA with budget hotels and sightseeing.')">
+                    🇹🇭 Thailand Trip
+                </button>
+                <button onclick="setPrompt('Plan a trip from Atlanta, USA to Hyderabad, India for Dec 3 to Dec 31.')">
+                    🇮🇳 Atlanta → Hyderabad
+                </button>
+                <button onclick="setPrompt('Give me all country flight info.')">
+                    🌍 Global Flights
+                </button>
+            </div>
+
+        </section>
+
+        <!-- Mission control: shown while the plan is generating -->
+        <section id="missionControl" class="mission-control hidden" aria-live="polite">
+
+            <div class="mc-header">
+                <div>
+                    <div class="mc-kicker">MISSION CONTROL</div>
+                    <h2 id="mcTitle">Preparing your flight plan…</h2>
+                </div>
+                <div class="mc-meta">
+                    <span class="mode-tag" id="modeTag" title="">LIVE</span>
+                    <span class="mc-timer" id="mcTimer">00:00</span>
+                </div>
+            </div>
+
+            <!-- Flight path animation -->
+            <div class="route-stage">
+                <svg id="routeSvg" viewBox="0 0 700 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="trailGrad" x1="0" x2="1">
+                            <stop offset="0%" stop-color="#f5b942" stop-opacity="0.15"/>
+                            <stop offset="100%" stop-color="#f5b942" stop-opacity="1"/>
+                        </linearGradient>
+                        <radialGradient id="pinGlow">
+                            <stop offset="0%" stop-color="#f5b942" stop-opacity="0.8"/>
+                            <stop offset="100%" stop-color="#f5b942" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+
+                    <!-- clouds -->
+                    <g class="clouds">
+                        <ellipse cx="160" cy="70" rx="46" ry="10"/>
+                        <ellipse cx="190" cy="62" rx="30" ry="9"/>
+                        <ellipse cx="520" cy="58" rx="52" ry="11"/>
+                        <ellipse cx="480" cy="66" rx="30" ry="8"/>
+                        <ellipse cx="360" cy="150" rx="40" ry="8"/>
+                    </g>
+
+                    <!-- planned route (dashed) -->
+                    <path id="routePath" class="route-planned" d="M 70 180 Q 350 -40 630 180" />
+                    <!-- flown route (solid, revealed by progress) -->
+                    <path id="routeFlown" class="route-flown" d="M 70 180 Q 350 -40 630 180" />
+
+                    <!-- origin -->
+                    <circle cx="70" cy="180" r="22" fill="url(#pinGlow)"/>
+                    <circle class="pin" cx="70" cy="180" r="6"/>
+                    <text class="pin-code" id="originCode" x="70" y="210" text-anchor="middle">ORIGIN</text>
+
+                    <!-- destination -->
+                    <circle id="destGlow" cx="630" cy="180" r="22" fill="url(#pinGlow)" class="dest-glow"/>
+                    <circle class="pin pin-dest" cx="630" cy="180" r="6"/>
+                    <text class="pin-code" id="destCode" x="630" y="210" text-anchor="middle">DESTINATION</text>
+
+                    <!-- plane (moved by JS along the path) -->
+                    <g id="plane" class="plane">
+                        <g class="plane-bob">
+                            <path d="M 17 0 Q 17 -2 13 -2 L 4 -2 L -4 -13 L -8 -13 L -3 -2 L -10 -2 L -13 -7 L -16 -7 L -14 0 L -16 7 L -13 7 L -10 2 L -3 2 L -8 13 L -4 13 L 4 2 L 13 2 Q 17 2 17 0 Z" />
+                        </g>
+                    </g>
+                </svg>
+
+                <div class="route-progress">
+                    <div class="route-progress-bar"><span id="progressFill"></span></div>
+                    <span id="progressText">0%</span>
+                </div>
+            </div>
+
+            <div class="mc-body">
+
+                <!-- Departure board: one row per agent -->
+                <div class="board">
+                    <div class="board-head">
+                        <span>FLT</span>
+                        <span>AGENT</span>
+                        <span>TOOL</span>
+                        <span>STATUS</span>
+                    </div>
+                    <div id="boardRows"></div>
+                </div>
+
+                <div class="mc-side">
+                    <!-- Tools in use -->
+                    <div class="tools-panel">
+                        <div class="panel-title">Tools in use</div>
+                        <div class="tool-chips" id="toolChips"></div>
+                    </div>
+
+                    <!-- Live log -->
+                    <div class="log-panel">
+                        <div class="panel-title">
+                            Tower log
+                            <span class="blink-dot"></span>
+                        </div>
+                        <ol class="log" id="logList"></ol>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Result -->
+        <section id="resultSection" class="result-section hidden">
+
+            <div class="result-header">
+                <div>
+                    <div class="mc-kicker">BOARDING PASS · ARRIVED</div>
+                    <h2>Your AI Travel Plan</h2>
+                    <p id="threadInfo">Thread ID: -</p>
+                    <div class="used-agents" id="usedAgents"></div>
+                </div>
+
+                <div class="result-actions">
+                    <button class="copy-btn" onclick="copyResult()">
+                        Copy
+                    </button>
+
+                    <button class="download-btn" onclick="downloadPDF()">
+                        Download PDF
+                    </button>
+                </div>
+            </div>
+
+            <div class="ticket-perf" aria-hidden="true"></div>
+
+            <div id="pdfContent" class="pdf-content">
+                <h1 class="pdf-title">MultiAgent-AgenticTravelPlanner — Travel Plan</h1>
+                <div id="resultBox" class="result-box"></div>
+            </div>
+
+        </section>
+
+        <section id="errorBox" class="error-box hidden"></section>
+
+    </main>
+
+    <footer>
+        <div class="footer-stack">
+            <span>FastAPI</span><span>LangGraph</span><span>OpenAI GPT-6.2 Terra</span><span>PostgreSQL</span><span>Tavily</span><span>AviationStack</span>
+        </div>
+        MultiAgent-AgenticTravelPlanner
+    </footer>
+
+    <!-- Markdown renderer -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+    <!-- Cleans the rendered HTML before it goes on the page -->
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+
+    <!-- PDF download -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script src="/static/script.js"></script>
+
+</body>
+</html>
