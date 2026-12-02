@@ -5,7 +5,7 @@ langchain==1.5.2
 langchain-openai==1.8.5
 langchain-tavily==0.2.18
 langchain-mcp-adapters==0.3.2
-
+requests==2.34.2
 # MCP
 mcp==1.28.1
 
